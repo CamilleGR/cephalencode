@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CephalEncode</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2016%2016'%3E%3Crect%20width='16'%20height='16'%20fill='%230c0c0c'/%3E%3Ctext%20x='1.5'%20y='12'%20font-family='monospace'%20font-size='11'%20font-weight='bold'%20fill='%231e90ff'%3E%3E_%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <span class="logo">&gt;_</span>
+        <div>
+          <div class="brand-name">CephalEncode</div>
+          <div class="brand-sub">payload encoder</div>
+        </div>
+      </div>
+      <nav id="categories" class="categories"></nav>
+    </aside>
+
+    <section class="content">
+      <div class="topbar">
+        <div class="search-wrap">
+          <span class="prompt">&gt;</span>
+          <input
+            id="payload"
+            type="text"
+            placeholder="payload to encode — e.g. cat /etc/passwd"
+            autocomplete="off"
+            spellcheck="false"
+            autofocus
+          >
+        </div>
+        <button id="copy-all" title="Copy selected encodings" disabled>[copy]</button>
+        <button id="download" title="Download .txt wordlist (selection)" disabled>[save .txt]</button>
+      </div>
+
+      <div class="filterbar">
+        <span class="filter-icon">/</span>
+        <input
+          id="enc-search"
+          type="text"
+          placeholder="filter encodings by name…"
+          autocomplete="off"
+          spellcheck="false"
+        >
+        <button id="clear-search" title="Clear filter" hidden>x</button>
+        <label class="marker-ctl" title="If the payload contains this marker, it is preserved through encoding (injection point for ffuf/Burp)">
+          <span>marker:</span>
+          <input id="marker" type="text" value="FUZZ" autocomplete="off" spellcheck="false">
+        </label>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th class="col-check">
+                <input type="checkbox" id="toggle-all" title="Check / uncheck all (shown)">
+              </th>
+              <th class="col-cat">cat.</th>
+              <th class="col-name">encoding</th>
+              <th>payload</th>
+            </tr>
+          </thead>
+          <tbody id="results"></tbody>
+        </table>
+        <p id="hint" class="hint">Enter a payload to generate the encodings. Click a row to copy it.</p>
+      </div>
+
+      <footer class="statusbar">
+        <span id="status-left">0 selected</span>
+        <span id="status-right">all categories</span>
+      </footer>
+    </section>
+  </div>
+
+  <div id="toast"></div>
+
+  <script src="encoders.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
