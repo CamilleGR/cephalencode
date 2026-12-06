@@ -20,10 +20,13 @@ Decision criterion for every feature: does it make detection **faster** and the 
 
 ## Architecture
 
-- `index.html` — structure (category sidebar + payload bar + name-search bar + table).
-- `style.css` — dense dark theme.
-- `encoders.js` — the 59 encoders `{ category, name, fn }` in `ENCODERS`.
-- `app.js` — UI: generation, filters, selection, export.
+The deployable app lives in `public/` (Cloudflare Pages build output directory);
+docs (`CLAUDE.md`, `README.md`, `COMPARISON.md`) stay at the repo root and are **not** served.
+
+- `public/index.html` — structure (category sidebar + payload bar + name-search bar + table).
+- `public/style.css` — dense dark theme.
+- `public/encoders.js` — the 59 encoders `{ category, name, fn }` in `ENCODERS`.
+- `public/app.js` — UI: generation, filters, selection, export.
 
 ## Done
 
