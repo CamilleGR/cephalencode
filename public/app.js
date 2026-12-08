@@ -17,6 +17,7 @@ const tableBody = document.getElementById("results");
 const hint = document.getElementById("hint");
 const copyAllBtn = document.getElementById("copy-all");
 const downloadBtn = document.getElementById("download");
+const shareBtn = document.getElementById("share");
 const toast = document.getElementById("toast");
 const categoriesNav = document.getElementById("categories");
 const statusLeft = document.getElementById("status-left");
@@ -194,6 +195,7 @@ function render() {
   const hasPayload = payload.length > 0;
   copyAllBtn.disabled = !hasPayload || exportableEncoders().length === 0;
   downloadBtn.disabled = copyAllBtn.disabled;
+  shareBtn.disabled = !hasPayload;
 
   if (!hasPayload) {
     hint.hidden = false;
@@ -261,6 +263,49 @@ function render() {
   updateStatus(displayed.length);
 }
 
+// --- Share link -----------------------------------------------------------
+// The payload lives in the URL fragment (#), which is never sent to the server
+// (no CDN logs, no cache) — it stays client-side. base64url survives messaging
+// apps intact (no <>"'% to mangle, no trailing chars to truncate the link).
+
+function toB64url(str) {
+  let bin = "";
+  for (const b of new TextEncoder().encode(str)) bin += String.fromCharCode(b);
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function fromB64url(s) {
+  s = s.replace(/-/g, "+").replace(/_/g, "/");
+  while (s.length % 4) s += "=";
+  const bytes = Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+  return new TextDecoder().decode(bytes);
+}
+
+function shareLink() {
+  const base = location.href.split(/[#?]/)[0]; // drop any existing query/fragment
+  let frag = "p=" + toB64url(payloadInput.value);
+  const m = marker();
+  if (m !== "" && m !== "FUZZ") frag += "&m=" + toB64url(m); // only if customised
+  return base + "#" + frag;
+}
+
+// Pre-fill the payload (and marker) from a shared link, if present.
+function loadFromHash() {
+  const h = location.hash.slice(1);
+  if (!h) return;
+  const params = new URLSearchParams(h);
+  const p = params.get("p");
+  const m = params.get("m");
+  try {
+    if (p !== null) payloadInput.value = fromB64url(p);
+    if (m !== null) markerInput.value = fromB64url(m);
+  } catch {
+    // Malformed fragment: ignore and start empty.
+  }
+}
+
+shareBtn.addEventListener("click", () => copyText(shareLink(), "Share link copied"));
+
 // --- Export (over the selection, regardless of the display filter) --------
 
 function wordlist() {
@@ -321,5 +366,6 @@ markerInput.addEventListener("input", render);
 
 payloadInput.addEventListener("input", render);
 
+loadFromHash();
 buildSidebar();
 render();
