@@ -29,6 +29,7 @@ Everything runs client-side, no backend. Vanilla HTML/CSS/JS stack, no dependenc
 - **Path**: encoded slashes, dots + slashes, backslash, double-encoded, redundant sequences
 - **SQL**: inline comments, versioned comment, `CHAR()`, hex literal
 - **Generic**: alternating / swapped case, null byte, character doubling, fullwidth, zero-width
+- **Chain**: ready-to-use WAF-bypass chains, each applying several transforms and ending with a URL encode (e.g. Unicode escape + URL, HTML entities + URL, Base64 + double URL, overlong UTF-8 + URL, case toggling / inline comments / homoglyph / keyword splitting + URL, redundant sequence + URL). The name reads left-to-right in application order; chains starting with Base64 are block encodings.
 
 ### Fuzzing
 

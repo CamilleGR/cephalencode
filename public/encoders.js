@@ -269,6 +269,36 @@ const fullwidth = (str) =>
 const zeroWidthInsert = (str) => Array.from(str).join("​");
 
 // =========================================================================
+//  Chaining helpers (WAF-bypass encoding chains)
+// =========================================================================
+
+// Compose encoders left-to-right: pipe(f, g)(s) === g(f(s)).
+const pipe = (...fns) => (s) => fns.reduce((acc, f) => f(acc), s);
+
+// HTML hex entities, code point zero-padded to 6 digits (e.g. "<" -> "&#x00003C;").
+const htmlEntitiesHexPadded = (str) =>
+  Array.from(str, (ch) => "&#x" + toHex(ch.codePointAt(0), 6) + ";").join("");
+
+// Alternate the HTML entity form per character: named / decimal / hex (i % 3).
+const htmlEntitiesMixed = (str) =>
+  Array.from(str, (ch, i) => {
+    const cp = ch.codePointAt(0);
+    if (i % 3 === 0) return HTML_NAMED[ch] || "&#" + cp + ";";
+    if (i % 3 === 1) return "&#" + cp + ";";
+    return "&#x" + cp.toString(16).toUpperCase() + ";";
+  }).join("");
+
+// Alternate per character between URL (%XX) and HTML decimal (&#NN;).
+const mixedUrlHtml = (str) =>
+  Array.from(str, (ch, i) =>
+    i % 2 === 0 ? percentEncodeAll(ch) : "&#" + ch.codePointAt(0) + ";"
+  ).join("");
+
+// Insert a null byte (\x00) between each character — signature-breaking fuzz,
+// not always functional (depends on how the target reads the input).
+const junkChars = (str) => Array.from(str).join("\x00");
+
+// =========================================================================
 //  Encoder table (display order)
 // =========================================================================
 
@@ -353,3 +383,53 @@ const ENCODERS = [
   { category: "Generic", name: "Fullwidth characters (homoglyphs)", fn: fullwidth },
   { category: "Generic", name: "Zero-width spaces (U+200B)", fn: zeroWidthInsert },
 ];
+
+// =========================================================================
+//  Chain (WAF-bypass encoding chains) — appended to ENCODERS
+// =========================================================================
+
+// Name order = application order (leftmost link first, urlStandard last).
+// `block: true` only on chains that start with base64 (byte-level, no marker).
+const u = urlStandard;
+const CHAINS = [
+  { category: "Chain", name: "URL encoded", fn: u },
+  { category: "Chain", name: "Double URL encoded", fn: pipe(u, u) },
+  { category: "Chain", name: "Triple URL encoded", fn: pipe(u, u, u) },
+  { category: "Chain", name: "Unicode escape + URL", fn: pipe(jsUnicode, u) },
+  { category: "Chain", name: "Unicode escape + double URL", fn: pipe(jsUnicode, u, u) },
+  { category: "Chain", name: "HTML named + URL", fn: pipe(htmlEntitiesNamed, u) },
+  { category: "Chain", name: "HTML decimal + URL", fn: pipe(htmlEntitiesDecimal, u) },
+  { category: "Chain", name: "HTML hex + URL", fn: pipe(htmlEntitiesHex, u) },
+  { category: "Chain", name: "HTML decimal 0-padded + URL", fn: pipe(htmlEntitiesPadded, u) },
+  { category: "Chain", name: "HTML hex 0-padded + URL", fn: pipe(htmlEntitiesHexPadded, u) },
+  { category: "Chain", name: "Mixed HTML entities + URL", fn: pipe(htmlEntitiesMixed, u) },
+  { category: "Chain", name: "Base64 + URL", fn: pipe(base64, u), block: true },
+  { category: "Chain", name: "Base64 + double URL", fn: pipe(base64, u, u), block: true },
+  { category: "Chain", name: "Hex escape (\\xXX) + URL", fn: pipe(jsHex, u) },
+  { category: "Chain", name: "Octal escape + URL", fn: pipe(jsOctal, u) },
+  // Second URL pass re-encodes the % of the overlong bytes (double effect on the bytes).
+  { category: "Chain", name: "Overlong UTF-8 + URL", fn: pipe(overlongUtf8, u) },
+  { category: "Chain", name: "Case toggling + URL", fn: pipe(alternateCase, u) },
+  // junkChars = \x00 inserted between chars: signature-breaking fuzz, not always functional.
+  { category: "Chain", name: "Junk/null + URL", fn: pipe(junkChars, u) },
+  // sqlVersionedComment (/*!…*/) to avoid duplicating the /**/-spaces chain (#22).
+  { category: "Chain", name: "Versioned comment + URL", fn: pipe(sqlVersionedComment, u) },
+  { category: "Chain", name: "Inline comments + case + URL", fn: pipe(alternateCase, sqlCommentSpaces, u) },
+  { category: "Chain", name: "Change spaces (tab) + URL", fn: pipe((s) => replaceSpaces(s, "\t"), u) },
+  { category: "Chain", name: "Change spaces (/**/) + URL", fn: pipe(sqlCommentSpaces, u) },
+  { category: "Chain", name: "Homoglyph + URL", fn: pipe(fullwidth, u) },
+  { category: "Chain", name: "Homoglyph + double URL", fn: pipe(fullwidth, u, u) },
+  { category: "Chain", name: "Keyword splitting + URL", fn: pipe(emptyQuotes, u) },
+  { category: "Chain", name: "Keyword split + comments + URL", fn: pipe(emptyQuotes, sqlCommentSpaces, u) },
+  // junkChars = \x00 inserted between chars: signature-breaking fuzz, not always functional.
+  { category: "Chain", name: "Case + junk + URL", fn: pipe(alternateCase, junkChars, u) },
+  { category: "Chain", name: "Unicode + HTML + URL", fn: pipe(jsUnicode, htmlEntitiesDecimal, u) },
+  { category: "Chain", name: "Base64 + Unicode + URL", fn: pipe(base64, jsUnicode, u), block: true },
+  { category: "Chain", name: "Overlong UTF-8 + double URL", fn: pipe(overlongUtf8, u, u) },
+  { category: "Chain", name: "Mixed (URL+HTML) + URL", fn: pipe(mixedUrlHtml, u) },
+  { category: "Chain", name: "Whitespace alt + case + double URL", fn: pipe((s) => replaceSpaces(s, "\t"), alternateCase, u, u) },
+  // pathRedundant rewrites ../ -> ....// (path traversal); no-op if the payload has no ../.
+  { category: "Chain", name: "Redundant sequence + URL", fn: pipe(pathRedundant, u) },
+  { category: "Chain", name: "Redundant sequence + double URL", fn: pipe(pathRedundant, u, u) },
+];
+ENCODERS.push(...CHAINS);
